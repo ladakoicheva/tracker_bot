@@ -44,7 +44,7 @@ def build_period_chart(tasks: List[Any], start_date: str, end_date: str) -> io.B
         height = bar.get_height()
         if height > 0:
             ax.annotate(
-                f"{height:.1f}ч",
+                f"{height:.1f}год",
                 xy=(bar.get_x() + bar.get_width() / 2, height),
                 xytext=(0, 3),
                 textcoords="offset points",
@@ -61,16 +61,16 @@ def build_period_chart(tasks: List[Any], start_date: str, end_date: str) -> io.B
                 color="#F43F5E",
                 linestyle="--",
                 linewidth=1.5,
-                label=f"Среднее (раб. дни): {avg_hours:.1f}ч/день"
+                label=f"Середнє (роб. дні): {avg_hours:.1f}год/день"
             )
             ax.legend(facecolor="#1E293B", edgecolor="#334155", labelcolor="#F8FAFC", loc="upper right")
 
     ax.set_title(
-        f"Аналитика работы ({days_labels[0]} – {days_labels[-1]})",
+        f"Аналітика роботи ({days_labels[0]} – {days_labels[-1]})",
         color="#F8FAFC", fontsize=12, pad=12, fontweight="bold"
     )
     ax.set_xlabel("Дата", color="#94A3B8", fontsize=10)
-    ax.set_ylabel("Часы", color="#94A3B8", fontsize=10)
+    ax.set_ylabel("Години", color="#94A3B8", fontsize=10)
 
     ax.set_ylim(bottom=0)
     ax.margins(y=0.15)

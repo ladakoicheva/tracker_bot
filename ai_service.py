@@ -6,9 +6,9 @@ from google.genai import types
 
 
 class VoiceAnalysisResult(BaseModel):
-    raw_text: str = Field(description="Дословная расшифровка голосового сообщения")
-    title: str = Field(description="Короткое, чёткое название выполненной задачи (до 10 слов) на языке оригинала, без слов-паразитов")
-    is_break: bool = Field(description="true, если пользователь говорит про обед, отдых или перерыв; иначе false")
+    raw_text: str = Field(description="Дослівна розшифровка голосового повідомлення")
+    title: str = Field(description="Коротка, чітка назва виконаної задачі (до 10 слів) мовою оригіналу, без слів-паразитів")
+    is_break: bool = Field(description="true, якщо користувач говорить про обід, відпочинок або перерву; інакше false")
 
 
 async def process_voice(audio_bytes: bytes) -> dict:
@@ -19,11 +19,11 @@ async def process_voice(audio_bytes: bytes) -> dict:
     client = genai.Client(api_key=api_key)
 
     prompt = (
-        "Прослушай аудиозапись голосового сообщения пользователя, который отчитывается о проделанной работе. "
-        "Верни JSON со следующими полями:\n"
-        "1. raw_text: дословная расшифровка голоса.\n"
-        "2. title: короткое название задачи (до 10 слов) на языке оригинала.\n"
-        "3. is_break: true, если это перерыв/обед/отдых, иначе false."
+        "Прослухай аудіозапис голосового повідомлення користувача, який звітує про виконану роботу. "
+        "Поверни JSON з такими полями:\n"
+        "1. raw_text: дослівна розшифровка голосу.\n"
+        "2. title: коротка назва задачі (до 10 слів) мовою оригіналу.\n"
+        "3. is_break: true, якщо це перерва/обід/відпочинок, інакше false."
     )
 
     audio_part = types.Part.from_bytes(data=audio_bytes, mime_type="audio/ogg")

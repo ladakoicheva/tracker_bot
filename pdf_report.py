@@ -10,12 +10,12 @@ from typing import List, Any
 
 def fmt_duration(minutes: int) -> str:
     if minutes < 60:
-        return f"{minutes} мин"
+        return f"{minutes} хв"
     hours = minutes // 60
     rem = minutes % 60
     if rem == 0:
-        return f"{hours} ч"
-    return f"{hours} ч {rem} мин"
+        return f"{hours} год"
+    return f"{hours} год {rem} хв"
 
 
 def generate_task_barchart_base64(tasks: List[Any]) -> str:
@@ -37,7 +37,7 @@ def generate_task_barchart_base64(tasks: List[Any]) -> str:
     ax.set_facecolor("#F8FAFC")
 
     ax.barh(titles, durations, color="#0EA5E9", height=0.5)
-    ax.set_xlabel("Часы", fontsize=9, color="#475569")
+    ax.set_xlabel("Години", fontsize=9, color="#475569")
     ax.tick_params(colors="#475569", labelsize=8)
     ax.grid(axis="x", color="#E2E8F0", linestyle="--", alpha=0.7)
 
@@ -69,7 +69,7 @@ def build_daily_pdf(tasks: List[Any], work_date: str) -> bytes:
     rows_html = ""
     for idx, t in enumerate(tasks, 1):
         badge_cls = "badge-break" if t["is_break"] else "badge-work"
-        badge_txt = "Перерыв" if t["is_break"] else "Работа"
+        badge_txt = "Перерва" if t["is_break"] else "Робота"
         share = round((t["duration_min"] / total_work_min * 100) if (not t["is_break"] and total_work_min > 0) else 0)
         share_str = f"{share}%" if not t["is_break"] else "—"
 
@@ -88,7 +88,7 @@ def build_daily_pdf(tasks: List[Any], work_date: str) -> bytes:
 
     html_content = f"""
     <!DOCTYPE html>
-    <html lang="ru">
+    <html lang="uk">
     <head>
         <meta charset="UTF-8">
         <style>
@@ -96,7 +96,7 @@ def build_daily_pdf(tasks: List[Any], work_date: str) -> bytes:
                 size: A4;
                 margin: 20mm;
                 @bottom-right {{
-                    content: "Стр. " counter(page) " из " counter(pages);
+                    content: "Стор. " counter(page) " з " counter(pages);
                     font-size: 9pt;
                     color: #64748B;
                 }}
@@ -200,12 +200,12 @@ def build_daily_pdf(tasks: List[Any], work_date: str) -> bytes:
         </style>
     </head>
     <body>
-        <h1>Отчёт за рабочий день</h1>
+        <h1>Звіт за робочий день</h1>
         <div class="subtitle">Дата: {html.escape(work_date)}</div>
 
         <div class="kpi-container">
             <div class="kpi-card">
-                <div class="kpi-label">Отработано</div>
+                <div class="kpi-label">Відпрацьовано</div>
                 <div class="kpi-value">{fmt_duration(total_work_min)}</div>
             </div>
             <div class="kpi-card">
@@ -213,7 +213,7 @@ def build_daily_pdf(tasks: List[Any], work_date: str) -> bytes:
                 <div class="kpi-value">{task_count}</div>
             </div>
             <div class="kpi-card">
-                <div class="kpi-label">Перерывы</div>
+                <div class="kpi-label">Перерви</div>
                 <div class="kpi-value">{fmt_duration(total_break_min)}</div>
             </div>
             <div class="kpi-card">
@@ -224,26 +224,26 @@ def build_daily_pdf(tasks: List[Any], work_date: str) -> bytes:
 
         {f'''
         <div class="highlight-box">
-            <span class="highlight-title">Главная задача дня:</span> {html.escape(largest_task['title'])} ({fmt_duration(largest_task['duration_min'])})
+            <span class="highlight-title">Головна задача дня:</span> {html.escape(largest_task['title'])} ({fmt_duration(largest_task['duration_min'])})
         </div>
         ''' if largest_task else ''}
 
         {f'''
         <div class="chart-container">
-            <img src="{chart_data_uri}" alt="Распределение задач">
+            <img src="{chart_data_uri}" alt="Розподіл задач">
         </div>
         ''' if chart_data_uri else ''}
 
-        <h3>Детализация задач</h3>
+        <h3>Деталізація задач</h3>
         <table>
             <thead>
                 <tr>
                     <th style="width: 5%;">#</th>
-                    <th style="width: 20%;">Интервал</th>
+                    <th style="width: 20%;">Інтервал</th>
                     <th style="width: 40%;">Задача</th>
                     <th style="width: 15%;">Тип</th>
-                    <th style="width: 10%;">Время</th>
-                    <th style="width: 10%;">Доля</th>
+                    <th style="width: 10%;">Час</th>
+                    <th style="width: 10%;">Частка</th>
                 </tr>
             </thead>
             <tbody>
@@ -251,7 +251,7 @@ def build_daily_pdf(tasks: List[Any], work_date: str) -> bytes:
             </tbody>
             <tfoot>
                 <tr>
-                    <td colspan="4">Итого (работа)</td>
+                    <td colspan="4">Всього (робота)</td>
                     <td>{fmt_duration(total_work_min)}</td>
                     <td>{total_share_str}</td>
                 </tr>

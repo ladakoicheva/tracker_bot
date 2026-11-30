@@ -42,8 +42,9 @@ router = Router()
 def get_main_keyboard() -> ReplyKeyboardMarkup:
     return ReplyKeyboardMarkup(
         keyboard=[
-            [KeyboardButton(text="▶️ Старт / Продолжить"), KeyboardButton(text="☕ Пауза")],
-            [KeyboardButton(text="📋 Итог дня"), KeyboardButton(text="📈 Аналитика")],
+
+            [KeyboardButton(text="▶️ Старт / Продовжити"), KeyboardButton(text="☕ Пауза")],
+            [KeyboardButton(text="📋 Підсумок дня"), KeyboardButton(text="📈 Аналітика")],
         ],
         resize_keyboard=True,
     )
@@ -54,12 +55,12 @@ def get_analytics_keyboard() -> InlineKeyboardMarkup:
         inline_keyboard=[
             [
                 InlineKeyboardButton(text="1 день", callback_data="analytics_1"),
-                InlineKeyboardButton(text="7 дней", callback_data="analytics_7"),
-                InlineKeyboardButton(text="14 дней", callback_data="analytics_14"),
+                InlineKeyboardButton(text="7 днів", callback_data="analytics_7"),
+                InlineKeyboardButton(text="14 днів", callback_data="analytics_14"),
             ],
             [
-                InlineKeyboardButton(text="📅 С 1-го по сегодня", callback_data="analytics_month_current"),
-                InlineKeyboardButton(text="📂 Прошлые месяцы", callback_data="analytics_archive"),
+                InlineKeyboardButton(text="📅 З 1-го по сьогодні", callback_data="analytics_month_current"),
+                InlineKeyboardButton(text="📂 Минулі місяці", callback_data="analytics_archive"),
             ],
         ]
     )
@@ -68,24 +69,24 @@ def get_analytics_keyboard() -> InlineKeyboardMarkup:
 @router.message(CommandStart())
 async def cmd_start(message: Message):
     await message.answer(
-        "👋 Привет! Я твой бот для учёта рабочего времени с помощью голосовых сообщений.\n\n"
-        "1. Нажми <b>«▶️ Старт / Продолжить»</b>, чтобы начать учёт времени.\n"
-        "2. Отправляй <b>голосовые сообщения</b> после каждой задачи.\n"
-        "3. Бот автоматически зафиксирует длительность, сделает саммари через AI и построит отчёты.",
+        "👋 Привіт! Я твій бот для обліку робочого часу за допомогою голосових повідомлень.\n\n"
+        "1. Натисни <b>«▶️ Старт / Продовжити»</b>, щоб почати облік часу.\n"
+        "2. Надсилай <b>голосові повідомлення</b> після кожної задачі.\n"
+        "3. Бот автоматично зафіксує тривалість, зробить самарі через AI та побудує звіти.",
         reply_markup=get_main_keyboard(),
         parse_mode="HTML",
     )
 
 
-@router.message(F.text == "▶️ Старт / Продолжить")
+@router.message(F.text == "▶️ Старт / Продовжити")
 async def handle_start_work(message: Message):
     user_id = message.from_user.id
     now = datetime.now(LOCAL_TZ)
 
     db.set_user_state(user_id, now.isoformat(), 1)
     await message.answer(
-        f"▶️ Таймер запущен! Отсчёт пошёл от {now.strftime('%H:%M')}.\n"
-        "Отправляй голосовое сообщение по завершении задачи.",
+        f"▶️ Таймер запущено! Відлік пішов від {now.strftime('%H:%M')}.\n"
+        "Надсилай голосове повідомлення після завершення задачі.",
         reply_markup=get_main_keyboard(),
     )
 
@@ -97,13 +98,13 @@ async def handle_pause_work(message: Message):
 
     db.set_user_state(user_id, now.isoformat(), 0)
     await message.answer(
-        f"☕ Рабочее время приостановлено в {now.strftime('%H:%M')}.\n"
-        "Когда вернёшься к работе, нажми «▶️ Старт / Продолжить».",
+        f"☕ Робочий час призупинено о {now.strftime('%H:%M')}.\n"
+        "Коли повернешся до роботи, натисни «▶️ Старт / Продовжити».",
         reply_markup=get_main_keyboard(),
     )
 
 
-@router.message(F.text == "📋 Итог дня")
+@router.message(F.text == "📋 Підсумок дня")
 async def handle_daily_summary(message: Message):
     user_id = message.from_user.id
     now = datetime.now(LOCAL_TZ)
@@ -112,7 +113,7 @@ async def handle_daily_summary(message: Message):
     tasks = db.get_tasks_for_date(user_id, work_date)
     if not tasks:
         await message.answer(
-            "📅 За сегодня пока нет записей о выполненных задачах.",
+            "📅 За сьогодні поки немає записів про виконані задачі.",
             reply_markup=get_main_keyboard(),
         )
         return
@@ -122,20 +123,20 @@ async def handle_daily_summary(message: Message):
     task_count = len([t for t in tasks if not t["is_break"]])
 
     summary_text = (
-        f"📋 <b>Итог дня ({work_date})</b>\n\n"
-        f"⏱️ Отработано: <b>{pdf_report.fmt_duration(total_work_min)}</b>\n"
-        f"📊 Задач выполнено: <b>{task_count}</b>\n"
-        f"☕ Перерывы: <b>{pdf_report.fmt_duration(total_break_min)}</b>\n\n"
-        "📄 Генерирую PDF-отчёт..."
+        f"📋 <b>Підсумок дня ({work_date})</b>\n\n"
+        f"⏱️ Відпрацьовано: <b>{pdf_report.fmt_duration(total_work_min)}</b>\n"
+        f"📊 Задач виконано: <b>{task_count}</b>\n"
+        f"☕ Перерви: <b>{pdf_report.fmt_duration(total_break_min)}</b>\n\n"
+        "📄 Генерую PDF-звіт..."
     )
     await message.answer(summary_text, parse_mode="HTML")
 
     pdf_bytes = await asyncio.to_thread(pdf_report.build_daily_pdf, tasks, work_date)
     document = BufferedInputFile(pdf_bytes, filename=f"report_{work_date}.pdf")
-    await message.answer_document(document, caption=f"📊 Подробный PDF-отчёт за {work_date}")
+    await message.answer_document(document, caption=f"📊 Детальний PDF-звіт за {work_date}")
 
 
-@router.message(F.text == "📈 Аналитика")
+@router.message(F.text == "📈 Аналітика")
 async def handle_analytics_menu(message: Message):
     user_id = message.from_user.id
     now = datetime.now(LOCAL_TZ)
@@ -148,7 +149,7 @@ async def handle_analytics_menu(message: Message):
 
     await message.answer_photo(
         photo=photo,
-        caption=f"📈 Аналитика работы с {start_date} по {end_date}\nВыберите период:",
+        caption=f"📈 Аналітика роботи з {start_date} по {end_date}\nВиберіть період:",
         reply_markup=get_analytics_keyboard(),
     )
 
@@ -171,7 +172,7 @@ async def handle_analytics_callback(callback: CallbackQuery):
     elif data == "analytics_archive":
         months = db.get_available_months(user_id)
         if not months:
-            await callback.answer("Архив прошлых месяцев пуст.", show_alert=True)
+            await callback.answer("Архів минулих місяців порожній.", show_alert=True)
             return
 
         inline_kb = [
@@ -181,7 +182,7 @@ async def handle_analytics_callback(callback: CallbackQuery):
         inline_kb.append([InlineKeyboardButton(text="« Назад", callback_data="analytics_back")])
 
         await callback.message.edit_caption(
-            caption="📂 Выберите прошлый месяц для просмотра аналитики:",
+            caption="📂 Виберіть минулий місяць для перегляду аналітики:",
             reply_markup=InlineKeyboardMarkup(inline_keyboard=inline_kb),
         )
         await callback.answer()
@@ -195,7 +196,7 @@ async def handle_analytics_callback(callback: CallbackQuery):
     photo = BufferedInputFile(chart_buf.read(), filename="analytics.png")
 
     await callback.message.edit_media(
-        media=InputMediaPhoto(media=photo, caption=f"📈 Аналитика с {start_date} по {end_date}"),
+        media=InputMediaPhoto(media=photo, caption=f"📈 Аналітика з {start_date} по {end_date}"),
         reply_markup=get_analytics_keyboard(),
     )
     await callback.answer()
@@ -220,10 +221,10 @@ async def handle_archive_month_callback(callback: CallbackQuery):
     photo = BufferedInputFile(chart_buf.read(), filename="analytics_archive.png")
 
     await callback.message.edit_media(
-        media=InputMediaPhoto(media=photo, caption=f"📂 Архив за месяц {month_str}"),
+        media=InputMediaPhoto(media=photo, caption=f"📂 Архів за місяць {month_str}"),
         reply_markup=InlineKeyboardMarkup(
             inline_keyboard=[
-                [InlineKeyboardButton(text="« К выбору месяцев", callback_data="analytics_archive")]
+                [InlineKeyboardButton(text="« До вибору місяців", callback_data="analytics_archive")]
             ]
         ),
     )
@@ -248,7 +249,7 @@ async def cmd_analytics_n(message: Message):
 
     await message.answer_photo(
         photo=photo,
-        caption=f"📈 Аналитика за последние {n_days} дней ({start_date} – {end_date})",
+        caption=f"📈 Аналітика за останні {n_days} днів ({start_date} – {end_date})",
         reply_markup=get_analytics_keyboard(),
     )
 
@@ -263,7 +264,7 @@ async def handle_voice_message(message: Message):
     if not state or not state["is_active"] or not state["last_event_time"]:
         db.set_user_state(user_id, now.isoformat(), 1)
         await message.answer(
-            "⚠️ Таймер не был запущен или был на паузе. Я зафиксировал старт нового отсчёта с этого голосового, но предыдущая задача не учтена.",
+            "⚠️ Таймер не був запущений або був на паузі. Я зафіксував старт нового відліку з цього голосового, але попередня задача не врахована.",
             reply_markup=get_main_keyboard(),
         )
         return
@@ -277,7 +278,7 @@ async def handle_voice_message(message: Message):
     if last_dt.strftime("%Y-%m-%d") != work_date:
         db.set_user_state(user_id, now.isoformat(), 1)
         await message.answer(
-            "⚠️ Последняя отметка была в другой день. Таймер перезапущен с текущего голосового.",
+            "⚠️ Остання відмітка була в інший день. Таймер перезапущено з поточного голосового.",
             reply_markup=get_main_keyboard(),
         )
         return
@@ -294,7 +295,7 @@ async def handle_voice_message(message: Message):
         ai_res = await ai_service.process_voice(audio_bytes)
     except Exception as e:
         logger.error(f"AI processing error: {e}")
-        await message.answer("❌ Ошибка при обработке голосового сообщения нейросетью. Попробуй ещё раз.")
+        await message.answer("❌ Помилка при обробці голосового повідомлення нейромережею. Спробуй ще раз.")
         return
 
     title = ai_res["title"]
@@ -313,11 +314,11 @@ async def handle_voice_message(message: Message):
     )
     db.set_user_state(user_id, now.isoformat(), 1)
 
-    type_label = "☕ Перерыв" if is_break else "🎯 Задача"
+    type_label = "☕ Перерва" if is_break else "🎯 Задача"
     card_text = (
         f"{type_label}: <b>{html.escape(title)}</b>\n"
-        f"⏰ Интервал: <code>{start_time_str} – {end_time_str}</code>\n"
-        f"⏱️ Длительность: <b>{pdf_report.fmt_duration(duration_min)}</b>\n"
+        f"⏰ Інтервал: <code>{start_time_str} – {end_time_str}</code>\n"
+        f"⏱️ Тривалість: <b>{pdf_report.fmt_duration(duration_min)}</b>\n"
         f"💬 <i>{html.escape(raw_text)}</i>"
     )
     await message.answer(card_text, parse_mode="HTML", reply_markup=get_main_keyboard())
@@ -337,17 +338,17 @@ async def scheduled_daily_report(bot: Bot):
             task_count = len([t for t in tasks if not t["is_break"]])
 
             summary_text = (
-                f"📋 <b>Автоматический итог дня ({work_date})</b>\n\n"
-                f"⏱️ Отработано: <b>{pdf_report.fmt_duration(total_work_min)}</b>\n"
-                f"📊 Задач выполнено: <b>{task_count}</b>\n"
-                f"☕ Перерывы: <b>{pdf_report.fmt_duration(total_break_min)}</b>\n\n"
-                "📄 Ваш PDF-отчёт:"
+                f"📋 <b>Автоматичний підсумок дня ({work_date})</b>\n\n"
+                f"⏱️ Відпрацьовано: <b>{pdf_report.fmt_duration(total_work_min)}</b>\n"
+                f"📊 Задач виконано: <b>{task_count}</b>\n"
+                f"☕ Перерви: <b>{pdf_report.fmt_duration(total_break_min)}</b>\n\n"
+                "📄 Ваш PDF-звіт:"
             )
             try:
                 await bot.send_message(user_id, summary_text, parse_mode="HTML")
                 pdf_bytes = await asyncio.to_thread(pdf_report.build_daily_pdf, tasks, work_date)
                 document = BufferedInputFile(pdf_bytes, filename=f"report_{work_date}.pdf")
-                await bot.send_document(user_id, document, caption=f"📊 PDF-отчёт за {work_date}")
+                await bot.send_document(user_id, document, caption=f"📊 PDF-звіт за {work_date}")
             except Exception as e:
                 logger.error(f"Failed to send scheduled report to user {user_id}: {e}")
 

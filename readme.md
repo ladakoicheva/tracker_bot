@@ -87,8 +87,8 @@ python bot.py
 
 ## Usage
 
-1. Tap **«▶️ Старт / Продолжить»** at the start of your workday to set the initial timestamp.
+1. Tap **«▶️ Старт / Продовжити»** at the start of your workday to set the initial timestamp.
 2. Send a **voice message** after completing a task—duration is calculated automatically from the previous timestamp.
 3. Tap **«☕ Пауза»** to pause time tracking.
-4. Tap **«📋 Итог дня»** to get an instant summary and daily PDF report.
-5. Tap **«📈 Аналитика»** or run `/analytics 7` (any number from 1 to 31) to view work charts and browse past months.
+4. Tap **«📋 Підсумок дня»** to get an instant summary and daily PDF report.
+5. Tap **«📈 Аналітика»** or run `/analytics 7` (any number from 1 to 31) to view work charts and browse past months.
