@@ -1,4 +1,5 @@
 import os
+import asyncio
 from pydantic import BaseModel, Field
 from google import genai
 from google.genai import types
@@ -34,11 +35,17 @@ async def process_voice(audio_bytes: bytes) -> dict:
         temperature=0.1,
     )
 
-    response = await client.aio.models.generate_content(
-        model="gemini-2.5-flash",  # <-- проверьте актуальное имя модели
-        contents=[audio_part, prompt],
-        config=config
-    )
-
-    result_json = VoiceAnalysisResult.model_validate_json(response.text)
-    return result_json.model_dump()
+    for attempt in range(3):
+        try:
+            response = await client.aio.models.generate_content(
+                model="gemini-3.8-flash",
+                contents=[audio_part, prompt],
+                config=config,
+            )
+            result_json = VoiceAnalysisResult.model_validate_json(response.text)
+            return result_json.model_dump()
+        except Exception as e:
+            if ("503" in str(e) or "UNAVAILABLE" in str(e)) and attempt < 2:
+                await asyncio.sleep(2 * (attempt + 1))
+                continue
+            raise
