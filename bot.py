@@ -80,6 +80,13 @@ def get_analytics_keyboard() -> InlineKeyboardMarkup:
     )
 
 
+def get_month_work_minutes(user_id: int, now: datetime) -> int:
+    start_date = now.replace(day=1).strftime("%Y-%m-%d")
+    end_date = now.strftime("%Y-%m-%d")
+    tasks = db.get_tasks_for_period(user_id, start_date, end_date)
+    return sum(t["duration_min"] for t in tasks if not t["is_break"])
+
+
 @router.message(CommandStart())
 async def cmd_start(message: Message):
     if not message.from_user or message.from_user.id != get_owner_id():
@@ -136,9 +143,11 @@ async def handle_daily_summary(message: Message):
     work_date = now.strftime("%Y-%m-%d")
 
     tasks = db.get_tasks_for_date(user_id, work_date)
+    month_work_min = get_month_work_minutes(user_id, now)
     if not tasks:
         await message.answer(
-            "📅 За сьогодні поки немає записів про виконані задачі.",
+            "📅 За сьогодні поки немає записів про виконані задачі.\n"
+            f"📆 Відпрацьовано за місяць: {pdf_report.fmt_duration(month_work_min)}",
             reply_markup=get_main_keyboard(),
         )
         return
@@ -151,7 +160,8 @@ async def handle_daily_summary(message: Message):
         f"📋 <b>Підсумок дня ({work_date})</b>\n\n"
         f"⏱️ Відпрацьовано: <b>{pdf_report.fmt_duration(total_work_min)}</b>\n"
         f"📊 Задач виконано: <b>{task_count}</b>\n"
-        f"☕ Перерви: <b>{pdf_report.fmt_duration(total_break_min)}</b>\n\n"
+        f"☕ Перерви: <b>{pdf_report.fmt_duration(total_break_min)}</b>\n"
+        f"📆 Відпрацьовано за місяць: <b>{pdf_report.fmt_duration(month_work_min)}</b>\n\n"
         "📄 Генерую PDF-звіт..."
     )
     await message.answer(summary_text, parse_mode="HTML")
@@ -367,6 +377,7 @@ async def scheduled_daily_report(bot: Bot):
     for user_id in users:
         tasks = db.get_tasks_for_date(user_id, work_date)
         if tasks:
+            month_work_min = get_month_work_minutes(user_id, now)
             total_work_min = sum(t["duration_min"] for t in tasks if not t["is_break"])
             total_break_min = sum(t["duration_min"] for t in tasks if t["is_break"])
             task_count = len([t for t in tasks if not t["is_break"]])
@@ -375,7 +386,8 @@ async def scheduled_daily_report(bot: Bot):
                 f"📋 <b>Автоматичний підсумок дня ({work_date})</b>\n\n"
                 f"⏱️ Відпрацьовано: <b>{pdf_report.fmt_duration(total_work_min)}</b>\n"
                 f"📊 Задач виконано: <b>{task_count}</b>\n"
-                f"☕ Перерви: <b>{pdf_report.fmt_duration(total_break_min)}</b>\n\n"
+                f"☕ Перерви: <b>{pdf_report.fmt_duration(total_break_min)}</b>\n"
+                f"📆 Відпрацьовано за місяць: <b>{pdf_report.fmt_duration(month_work_min)}</b>\n\n"
                 "📄 Ваш PDF-звіт:"
             )
             try:

@@ -6,7 +6,7 @@ A Telegram bot for tracking work time using voice messages. No need to hit Start
 
 - **Voice-First Time Tracking:** Native `.ogg` voice processing via Gemini Flash—no `ffmpeg` or third-party STT services required.
 - **AI Summarization:** Automatic transcription, concise task title extraction, and break/lunch detection.
-- **Daily PDF Reports:** Clean A4 layout featuring KPI cards (Total Worked, Tasks, Breaks, Daily Focus %), top task highlight, a horizontal task distribution bar chart, and a detailed breakdown table.
+- **Daily PDF Reports:** Clean A4 layout featuring KPI cards (Total Worked, Tasks, Breaks, Daily Focus %), top task highlight, a horizontal task distribution bar chart, and a detailed breakdown table. The daily text summary also shows total work time from the first of the current month through today, excluding breaks.
 - **Scheduled Auto-Reports:** Automatically sends daily summaries and PDF reports at a configured time (`DAILY_REPORT_TIME`) and resets active timers.
 - **Analytics & Archive:** Dark-themed PNG bar charts for 1, 7, or 14 days, month-to-date, custom periods (`/analytics N`, 1–31 days), and full access to past months' archives.
 

@@ -82,7 +82,7 @@ class AccessTests(unittest.IsolatedAsyncioTestCase):
             await bot.handle_archive_month_callback(callback)
             self.assertEqual(daily.call_args.args[0], OWNER_ID)
             self.assertEqual(months.call_args.args[0], OWNER_ID)
-            self.assertEqual(period.call_count, 4)
+            self.assertEqual(period.call_count, 5)
             self.assertTrue(all(call.args[0] == OWNER_ID for call in period.call_args_list))
 
     async def test_other_messages_are_rejected(self):
@@ -106,11 +106,50 @@ class AccessTests(unittest.IsolatedAsyncioTestCase):
         tasks = [{"duration_min": 30, "is_break": 0, "title": "Owner task"}]
         msg = message(OTHER_ID)
         with patch.object(bot.db, "get_tasks_for_date", return_value=tasks) as daily, \
+                patch.object(bot.db, "get_tasks_for_period", return_value=tasks), \
                 patch.object(bot.pdf_report, "build_daily_pdf", return_value=b"pdf") as build_pdf:
             await bot.handle_daily_summary(msg)
             self.assertEqual(daily.call_args.args[0], OWNER_ID)
             self.assertEqual(build_pdf.call_args.args[0], tasks)
             msg.answer_document.assert_awaited_once()
+
+    async def test_daily_summaries_include_month_total_without_breaks(self):
+        now = datetime(2026, 12, 1, 22, 0, tzinfo=bot.LOCAL_TZ)
+        tasks = [{"duration_min": 30, "is_break": 0}]
+        monthly_tasks = tasks + [
+            {"duration_min": 75, "is_break": 0},
+            {"duration_min": 40, "is_break": 1},
+        ]
+        msg = message(OTHER_ID)
+        telegram = SimpleNamespace(send_message=AsyncMock(), send_document=AsyncMock())
+        with patch.object(bot, "datetime") as clock, \
+                patch.object(bot.db, "get_tasks_for_date", return_value=tasks), \
+                patch.object(bot.db, "get_tasks_for_period", return_value=monthly_tasks) as period, \
+                patch.object(bot.db, "get_users_with_active_or_tasks_today", return_value=[OWNER_ID]), \
+                patch.object(bot.db, "get_user_state", return_value=None), \
+                patch.object(bot.pdf_report, "build_daily_pdf", return_value=b"pdf"):
+            clock.now.return_value = now
+            await bot.handle_daily_summary(msg)
+            await bot.scheduled_daily_report(telegram)
+            self.assertIn("Відпрацьовано за місяць: <b>1 год 45 хв</b>", msg.answer.await_args.args[0])
+            self.assertIn("Відпрацьовано за місяць: <b>1 год 45 хв</b>", telegram.send_message.await_args.args[1])
+            self.assertEqual(period.call_count, 2)
+            period.assert_called_with(OWNER_ID, "2026-12-01", "2026-12-01")
+            telegram.send_document.assert_awaited_once()
+
+    async def test_empty_day_still_shows_month_total(self):
+        now = datetime(2026, 12, 15, 12, 0, tzinfo=bot.LOCAL_TZ)
+        msg = message(OTHER_ID)
+        with patch.object(bot, "datetime") as clock, \
+                patch.object(bot.db, "get_tasks_for_date", return_value=[]), \
+                patch.object(bot.db, "get_tasks_for_period", return_value=[
+                    {"duration_min": 120, "is_break": 0},
+                ]) as period:
+            clock.now.return_value = now
+            await bot.handle_daily_summary(msg)
+            period.assert_called_once_with(OWNER_ID, "2026-12-01", "2026-12-15")
+            self.assertIn("Відпрацьовано за місяць: 2 год", msg.answer.await_args.args[0])
+            msg.answer_document.assert_not_awaited()
 
     async def test_scheduler_ignores_other_users(self):
         telegram = SimpleNamespace(send_message=AsyncMock(), send_document=AsyncMock())
