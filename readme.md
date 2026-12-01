@@ -30,7 +30,7 @@ A Telegram bot for tracking work time using voice messages. No need to hit Start
 ├── charts.py           # Period analytics PNG bar chart generator (1–31 days)
 ├── pdf_report.py       # Daily PDF report generator (HTML/CSS + embedded chart)
 ├── requirements.txt    # Python dependencies
-├── .env.example        # Environment variables template
+├── env.example         # Environment variables template
 └── .gitignore
 ```
 
@@ -64,15 +64,18 @@ pip install -r requirements.txt
 
 ### 4. Configure Environment Variables
 
-Copy `.env.example` to `.env` and fill in your credentials:
+Copy `env.example` to `.env` and fill in your credentials:
 
 ```env
 BOT_TOKEN=your_telegram_bot_token
 GEMINI_API_KEY=your_google_ai_studio_api_key
 TIMEZONE=Europe/Kyiv
 DAILY_REPORT_TIME=21:00
+OWNER_TELEGRAM_ID=
 DB_PATH=tracker.db
 ```
+
+`OWNER_TELEGRAM_ID` is the numeric Telegram ID of the account allowed to control the timer and add tasks. Configure it for @Egor123komp in every deployment. All users can view that account's daily reports, analytics, and archive; other users cannot modify its records. Scheduled reports are sent only to the owner.
 
 ### 5. Run the Bot
 

@@ -39,6 +39,20 @@ logger = logging.getLogger(__name__)
 router = Router()
 
 
+def get_owner_id() -> int:
+    value = os.getenv("OWNER_TELEGRAM_ID", "")
+    if not value.isascii() or not value.isdigit() or int(value) <= 0:
+        raise ValueError("OWNER_TELEGRAM_ID must be a positive numeric Telegram user ID")
+    return int(value)
+
+
+async def require_owner(message: Message) -> bool:
+    if message.from_user and message.from_user.id == get_owner_id():
+        return True
+    await message.answer("❌ Ви не можете виконати цю дію.", reply_markup=get_main_keyboard())
+    return False
+
+
 def get_main_keyboard() -> ReplyKeyboardMarkup:
     return ReplyKeyboardMarkup(
         keyboard=[
@@ -68,11 +82,18 @@ def get_analytics_keyboard() -> InlineKeyboardMarkup:
 
 @router.message(CommandStart())
 async def cmd_start(message: Message):
+    if not message.from_user or message.from_user.id != get_owner_id():
+        await message.answer(
+            "👋 Ви можете переглядати підсумок дня та аналітику @Egor123komp. "
+            "Додавати записи й керувати таймером може лише власник.",
+            reply_markup=get_main_keyboard(),
+        )
+        return
     await message.answer(
         "👋 Привіт! Я твій бот для обліку робочого часу за допомогою голосових повідомлень.\n\n"
         "1. Натисни <b>«▶️ Старт / Продовжити»</b>, щоб почати облік часу.\n"
         "2. Надсилай <b>голосові повідомлення</b> після кожної задачі.\n"
-        "3. Бот автоматично зафіксує тривалість, зробить самарі через AI та побудує звіти.",
+        "3. Бот автоматично зафіксує тривалість, створить короткий опис за допомогою ШІ та побудує звіти.",
         reply_markup=get_main_keyboard(),
         parse_mode="HTML",
     )
@@ -80,6 +101,8 @@ async def cmd_start(message: Message):
 
 @router.message(F.text == "▶️ Старт / Продовжити")
 async def handle_start_work(message: Message):
+    if not await require_owner(message):
+        return
     user_id = message.from_user.id
     now = datetime.now(LOCAL_TZ)
 
@@ -93,6 +116,8 @@ async def handle_start_work(message: Message):
 
 @router.message(F.text == "☕ Пауза")
 async def handle_pause_work(message: Message):
+    if not await require_owner(message):
+        return
     user_id = message.from_user.id
     now = datetime.now(LOCAL_TZ)
 
@@ -106,7 +131,7 @@ async def handle_pause_work(message: Message):
 
 @router.message(F.text == "📋 Підсумок дня")
 async def handle_daily_summary(message: Message):
-    user_id = message.from_user.id
+    user_id = get_owner_id()
     now = datetime.now(LOCAL_TZ)
     work_date = now.strftime("%Y-%m-%d")
 
@@ -138,7 +163,7 @@ async def handle_daily_summary(message: Message):
 
 @router.message(F.text == "📈 Аналітика")
 async def handle_analytics_menu(message: Message):
-    user_id = message.from_user.id
+    user_id = get_owner_id()
     now = datetime.now(LOCAL_TZ)
     end_date = now.strftime("%Y-%m-%d")
     start_date = now.replace(day=1).strftime("%Y-%m-%d")
@@ -156,7 +181,7 @@ async def handle_analytics_menu(message: Message):
 
 @router.callback_query(F.data.startswith("analytics_"))
 async def handle_analytics_callback(callback: CallbackQuery):
-    user_id = callback.from_user.id
+    user_id = get_owner_id()
     now = datetime.now(LOCAL_TZ)
     end_date = now.strftime("%Y-%m-%d")
     data = callback.data
@@ -204,7 +229,7 @@ async def handle_analytics_callback(callback: CallbackQuery):
 
 @router.callback_query(F.data.startswith("archive_month_"))
 async def handle_archive_month_callback(callback: CallbackQuery):
-    user_id = callback.from_user.id
+    user_id = get_owner_id()
     month_str = callback.data.replace("archive_month_", "")
 
     year, month = map(int, month_str.split("-"))
@@ -233,7 +258,7 @@ async def handle_archive_month_callback(callback: CallbackQuery):
 
 @router.message(Command("analytics"))
 async def cmd_analytics_n(message: Message):
-    user_id = message.from_user.id
+    user_id = get_owner_id()
     args = message.text.split()
     n_days = 7
     if len(args) > 1 and args[1].isdigit():
@@ -249,13 +274,15 @@ async def cmd_analytics_n(message: Message):
 
     await message.answer_photo(
         photo=photo,
-        caption=f"📈 Аналітика за останні {n_days} днів ({start_date} – {end_date})",
+        caption=f"📈 Аналітика за період: {n_days} дн. ({start_date} – {end_date})",
         reply_markup=get_analytics_keyboard(),
     )
 
 
 @router.message(F.voice)
 async def handle_voice_message(message: Message):
+    if not await require_owner(message):
+        return
     user_id = message.from_user.id
     now = message.date.astimezone(LOCAL_TZ)
     work_date = now.strftime("%Y-%m-%d")
@@ -295,7 +322,7 @@ async def handle_voice_message(message: Message):
         ai_res = await ai_service.process_voice(audio_bytes)
     except Exception as e:
         logger.error(f"AI processing error: {e}")
-        await message.answer("❌ Помилка при обробці голосового повідомлення нейромережею. Спробуй ще раз.")
+        await message.answer("❌ Помилка під час обробки голосового повідомлення нейромережею. Спробуй ще раз.")
         return
 
     title = ai_res["title"]
@@ -324,12 +351,19 @@ async def handle_voice_message(message: Message):
     await message.answer(card_text, parse_mode="HTML", reply_markup=get_main_keyboard())
 
 
+@router.message()
+async def handle_other_message(message: Message):
+    if not message.from_user or message.from_user.id != get_owner_id():
+        await message.answer("❌ Ви не можете виконати цю дію.", reply_markup=get_main_keyboard())
+
+
 async def scheduled_daily_report(bot: Bot):
     now = datetime.now(LOCAL_TZ)
     work_date = now.strftime("%Y-%m-%d")
     logger.info(f"Running scheduled daily report for {work_date}")
 
-    users = db.get_users_with_active_or_tasks_today(work_date)
+    owner_id = get_owner_id()
+    users = [user_id for user_id in db.get_users_with_active_or_tasks_today(work_date) if user_id == owner_id]
     for user_id in users:
         tasks = db.get_tasks_for_date(user_id, work_date)
         if tasks:
@@ -362,6 +396,7 @@ async def main():
         logger.error("BOT_TOKEN is not set in environment variables.")
         return
 
+    get_owner_id()
     db.init_db()
 
     bot = Bot(token=BOT_TOKEN)
