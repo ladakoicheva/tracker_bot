@@ -3,8 +3,9 @@ import os
 import unittest
 from datetime import datetime, timezone
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
+import ai_service
 import bot
 
 
@@ -60,6 +61,24 @@ class AccessTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(state.call_count, 3)
             self.assertTrue(all(call.args[0] == OWNER_ID for call in state.call_args_list))
             self.assertEqual(add_task.call_args.kwargs["user_id"], OWNER_ID)
+
+    async def test_language_error_does_not_save_task_or_advance_timer(self):
+        now = datetime.now(timezone.utc)
+        msg = message(OWNER_ID, date=now, voice=SimpleNamespace(file_id="voice"))
+        msg.bot = SimpleNamespace(
+            get_file=AsyncMock(return_value=SimpleNamespace(file_path="voice.ogg")),
+            download_file=AsyncMock(return_value=io.BytesIO(b"audio")),
+        )
+        with patch.object(bot.db, "get_user_state", return_value={
+                "is_active": 1, "last_event_time": now.isoformat(),
+             }), patch.object(bot.db, "set_user_state") as state, \
+                patch.object(bot.db, "add_task") as add_task, \
+                patch.object(bot.ai_service, "process_voice", new_callable=AsyncMock,
+                             side_effect=ai_service.VoiceLanguageError("Невідома мова")):
+            await bot.handle_voice_message(msg)
+            self.assertIn("Невідома мова", msg.answer.await_args.args[0])
+            add_task.assert_not_called()
+            state.assert_not_called()
 
     async def test_visitor_reports_and_analytics_use_owner_id(self):
         chart = lambda *args: io.BytesIO(b"chart")
@@ -171,6 +190,55 @@ class AccessTests(unittest.IsolatedAsyncioTestCase):
             with self.subTest(value=value), patch.dict(os.environ, {"OWNER_TELEGRAM_ID": value}):
                 with self.assertRaises(ValueError):
                     bot.get_owner_id()
+
+
+class VoiceLanguageTests(unittest.IsolatedAsyncioTestCase):
+    async def test_routing_uses_local_ukrainian_and_deepseek_russian(self):
+        result = {"raw_text": "text", "title": "title", "is_break": False}
+        with patch.dict(os.environ, {"DEEPSEEK_API_KEY": "key"}, clear=True), \
+                patch.object(ai_service.asyncio, "to_thread", new_callable=AsyncMock) as detect, \
+                patch.object(ai_service, "_process_with_deepseek", new_callable=AsyncMock,
+                             return_value=result) as process:
+            for language, text in (("ru", None), ("uk", "Виконала завдання")):
+                detect.return_value = (language, text)
+                self.assertEqual(await ai_service.process_voice(b"audio"), result)
+                process.assert_awaited_with(b"audio", "key", text)
+
+    async def test_detection_rejects_uncertain_or_unsupported_language(self):
+        model = MagicMock()
+        with patch.object(ai_service, "_whisper_model", model):
+            for language, probability in (("uk", 0.4), ("zh", 0.99)):
+                model.transcribe.return_value = (iter([]), SimpleNamespace(
+                    language=language, language_probability=probability))
+                with self.assertRaises(ai_service.VoiceLanguageError):
+                    ai_service._detect_and_transcribe(b"audio")
+
+    async def test_deepseek_cannot_replace_original_transcription(self):
+        response = MagicMock()
+        response.json.return_value = {"choices": [{"message": {
+            "content": '{"raw_text":"译文","title":"Задача","is_break":false}'
+        }}]}
+        client = MagicMock()
+        client.post = AsyncMock(return_value=response)
+        client.__aenter__ = AsyncMock(return_value=client)
+        client.__aexit__ = AsyncMock(return_value=None)
+        with patch.object(ai_service.httpx, "AsyncClient", return_value=client):
+            result = await ai_service._process_with_deepseek(b"audio", "key", "Виконала завдання")
+        self.assertEqual(result["raw_text"], "Виконала завдання")
+        self.assertEqual(client.post.await_count, 1)
+        self.assertEqual(client.post.await_args.kwargs["json"]["model"], "deepseek-flash")
+
+    async def test_chinese_asr_result_is_not_saved_or_sent_to_chat(self):
+        response = MagicMock()
+        response.json.return_value = {"text": "中文"}
+        client = MagicMock()
+        client.post = AsyncMock(return_value=response)
+        client.__aenter__ = AsyncMock(return_value=client)
+        client.__aexit__ = AsyncMock(return_value=None)
+        with patch.object(ai_service.httpx, "AsyncClient", return_value=client):
+            with self.assertRaises(ai_service.VoiceLanguageError):
+                await ai_service._process_with_deepseek(b"audio", "key")
+        self.assertEqual(client.post.await_count, 1)
 
 
 if __name__ == "__main__":

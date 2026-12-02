@@ -330,6 +330,9 @@ async def handle_voice_message(message: Message):
 
     try:
         ai_res = await ai_service.process_voice(audio_bytes)
+    except ai_service.VoiceLanguageError as e:
+        await message.answer(f"⚠️ {html.escape(str(e))}", reply_markup=get_main_keyboard())
+        return
     except Exception as e:
         logger.error(f"AI processing error: {e}")
         await message.answer("❌ Помилка під час обробки голосового повідомлення нейромережею. Спробуй ще раз.")

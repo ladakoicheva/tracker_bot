@@ -1,10 +1,11 @@
 # Voice Time Tracker Bot
 
-A Telegram bot for tracking work time using voice messages. No need to hit Start/Stop for every single task: start your workday once and send a quick voice note whenever you finish a task. The bot automatically calculates duration, transcribes and summarizes your work with Gemini AI, and delivers a daily PDF report with analytics.
+A Telegram bot for tracking work time using voice messages. No need to hit Start/Stop for every single task: start your workday once and send a quick voice note whenever you finish a task. The bot automatically calculates duration, transcribes and summarizes your work, and delivers a daily PDF report with analytics.
 
 ## Features
 
-- **Voice-First Time Tracking:** Native `.ogg` voice processing via Gemini Flash—no `ffmpeg` or third-party STT services required.
+- **Voice-First Time Tracking:** Processes Telegram `.ogg` voice messages directly.
+- **Russian and Ukrainian:** Local faster-whisper language detection routes Russian speech to DeepSeek ASR and transcribes Ukrainian locally; DeepSeek analyzes the transcript. The first request downloads the `small` model, and CPU and memory usage increase. Language detection and transcription can make mistakes.
 - **AI Summarization:** Automatic transcription, concise task title extraction, and break/lunch detection.
 - **Daily PDF Reports:** Clean A4 layout featuring KPI cards (Total Worked, Tasks, Breaks, Daily Focus %), top task highlight, a horizontal task distribution bar chart, and a detailed breakdown table. The daily text summary also shows total work time from the first of the current month through today, excluding breaks.
 - **Scheduled Auto-Reports:** Automatically sends daily summaries and PDF reports at a configured time (`DAILY_REPORT_TIME`) and resets active timers.
@@ -14,7 +15,7 @@ A Telegram bot for tracking work time using voice messages. No need to hit Start
 
 - **Language:** Python 3.15+
 - **Telegram Bot:** `aiogram` (async polling)
-- **AI:** `google-genai` (Gemini Flash) + `pydantic` (structured JSON output)
+- **AI:** `faster-whisper`, DeepSeek, `google-genai` (Gemini fallback) and `pydantic` (structured JSON output)
 - **Database:** `sqlite3`
 - **Charts:** `matplotlib` (`Agg` backend)
 - **PDF Generation:** `weasyprint` (HTML/CSS to PDF)
@@ -26,7 +27,7 @@ A Telegram bot for tracking work time using voice messages. No need to hit Start
 .
 ├── bot.py              # Entry point, aiogram handlers, keyboards, and scheduler
 ├── db.py               # SQLite schema, user timer state, and task queries
-├── ai_service.py       # Async voice transcription & analysis via Gemini API
+├── ai_service.py       # Voice transcription and analysis
 ├── charts.py           # Period analytics PNG bar chart generator (1–31 days)
 ├── pdf_report.py       # Daily PDF report generator (HTML/CSS + embedded chart)
 ├── requirements.txt    # Python dependencies
@@ -62,6 +63,8 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
+Voice processing requires `DEEPSEEK_API_KEY`; the existing Gemini fallback still uses `GEMINI_API_KEY` if DeepSeek fails. Faster-whisper uses PyAV's bundled FFmpeg libraries without requiring a separate FFmpeg installation.
+
 ### 4. Configure Environment Variables
 
 Copy `env.example` to `.env` and fill in your credentials:
@@ -69,6 +72,7 @@ Copy `env.example` to `.env` and fill in your credentials:
 ```env
 BOT_TOKEN=your_telegram_bot_token
 GEMINI_API_KEY=your_google_ai_studio_api_key
+DEEPSEEK_API_KEY=your_deepseek_api_key
 TIMEZONE=Europe/Kyiv
 DAILY_REPORT_TIME=21:00
 OWNER_TELEGRAM_ID=
