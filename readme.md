@@ -65,6 +65,13 @@ pip install -r requirements.txt
 
 Voice processing requires `DEEPSEEK_API_KEY`; the existing Gemini fallback still uses `GEMINI_API_KEY` if DeepSeek fails. Faster-whisper uses PyAV's bundled FFmpeg libraries without requiring a separate FFmpeg installation.
 
+For Docker, `.env` and local databases are excluded from the build context. Pass configuration at runtime and mount a volume for the database, for example:
+
+```bash
+docker build -t tracker-bot .
+docker run --env-file .env -e DB_PATH=/data/tracker.db -v tracker_data:/data tracker-bot
+```
+
 ### 4. Configure Environment Variables
 
 Copy `env.example` to `.env` and fill in your credentials:
